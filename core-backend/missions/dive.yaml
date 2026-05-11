@@ -1,0 +1,21 @@
+mission:
+  name: "dive"
+  version: "1.0"
+  safety_depth_limit: 5.0
+  max_duration_seconds: 60
+  steps:
+    - id: 1
+      action: dive
+      target_depth: 2.0
+      tolerance: 0.1
+      timeout_seconds: 20
+      
+    - id: 2
+      action: hold
+      depth: 2.0
+      duration_seconds: 5
+      
+    - id: 3
+      action: surface
+      tolerance: 0.1
+      timeout_seconds: 20
