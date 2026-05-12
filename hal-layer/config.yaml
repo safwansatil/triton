@@ -1,0 +1,5 @@
+simulator:
+  max_depth: 10.0          # The sub cannot go deeper than 10 meters (it hits the bottom)
+  max_speed: 0.5           # Maximum meters per second the sub can move
+  buoyancy_offset: 0.02    # The sub naturally floats UP slightly (positive buoyancy)
+  update_rate_hz: 10       # How many times per second the sensor reports depth
