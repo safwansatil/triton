@@ -1,0 +1,34 @@
+Mosquitto is an open source MQTT message broker service. It uses MQTT protocol for device to communicate by sending and receiving messages.
+
+MQTT stands for “Message Queuing Telemetry Transport” and is an OASIS messaging protocol that makes use of the publish/subscribe communication pattern.
+
+even if the connection between a device and a broker breaks for a while, the broker will buffer the messages received in the meantime and deliver them when the device reconnects. In a standard pub/sub implementation unless the publisher knows about all of its subscribers and maintains a buffer for each one, any messages sent while one of the devices is disconnected would be lost.
+
+
+gemini summary:
+1. The "Standard" Way (Ephemeral)
+In a basic Pub/Sub setup, the Broker is like a radio station. If your radio is turned off when a song plays, you simply miss the song. The station doesn't "save" it for you because it doesn't necessarily know—or care—who is listening at any given moment.
+
+The Problem: To prevent data loss here, the Publisher would have to keep track of every single device and store messages for them. This makes the Publisher very "heavy" and slow.
+
+2. The MQTT Way (Persistent Sessions)
+MQTT solves this using something called Persistent Sessions (often enabled by setting clean_session=False).
+
+When a device connects to the Broker, it says: "Hi, my name is Service_A. If I go offline, please keep my mail for me."
+
+The Buffer: The Broker creates a "holding folder" (buffer) specifically for Service_A.
+
+The Reconnect: When the device comes back online using that same unique ID we discussed earlier (unique_id), the Broker recognizes it and immediately flushes all the saved messages to it.
+
+Key Requirements for this to work:
+For the "buffering" you described to happen in MQTT, three things must be true:
+
+Unique Client IDs: The device must reconnect with the exact same ID so the broker knows which "folder" belongs to it. (This is why your code generates a unique_id).
+
+Clean Session = False: You must tell the broker not to wipe your data when you disconnect.
+
+Quality of Service (QoS): The messages must be sent with a level higher than 0.
+
+QoS 0: "Fire and forget" (No buffering).
+
+QoS 1 or 2: "Acknowledged delivery" (Buffering enabled).

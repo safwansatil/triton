@@ -53,7 +53,7 @@ graph TD
 ### 2. Installation
 ```bash
 # Clone the repository
-git clone <repo-url>
+git clone https://github.com/safwansatil/triton.git
 cd backend_intro
 
 # Create and activate virtual environment
