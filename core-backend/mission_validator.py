@@ -101,5 +101,5 @@ def validate_mission(filepath):
     return True, "Valid! Mission is completely safe to run."
 
 if __name__ == "__main__":
-    valid, msg = validate_mission("missions/dive.yaml")
+    valid, msg = validate_mission("core-backend/missions/dive.yaml")
     print(f"Result: {msg}")

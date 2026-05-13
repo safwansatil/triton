@@ -11,7 +11,10 @@ import sys
 import time
 import json
 import yaml
-sys.path.append('..')
+import os
+
+# Ensure shared package is in path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from shared.mqtt_client import AquaClient
 from mission_validator import validate_mission
 
@@ -24,6 +27,7 @@ class MissionController:
         self.steps = []
         self.current_step_index = 0
         self.step_start_time = 0
+        self.last_vertical_thruster = None
         
         # Validate and load mission
         valid, msg = validate_mission(mission_file)
@@ -35,8 +39,7 @@ class MissionController:
             self.mission = yaml.safe_load(f)['mission']
         
         self.steps = self.mission['steps']
-        print(f"Mission loaded: {self.mission['name']}")
-        print(f"Steps: {len(self.steps)}")
+        print(f"[{self.mission['name']}] Mission loaded with {len(self.steps)} steps.")
     
     def on_depth_update(self, client, userdata, msg):
         """Called every time depth data arrives from the simulator."""
@@ -44,31 +47,32 @@ class MissionController:
         self.current_depth = data.get("value", 0.0)
     
     def publish_thruster(self, vertical_power):
-        """Send thruster command to simulator."""
+        """Send thruster command to simulator. Only publishes on change."""
+        if vertical_power == self.last_vertical_thruster:
+            return
+            
         self.client.publish("aqua/actuators/thrusters", {
             "vertical": vertical_power,
             "horizontal": 0.0,
             "lateral": 0.0
         })
-        print(f"  Thruster set to: {vertical_power}")
+        self.last_vertical_thruster = vertical_power
+        print(f"  > Thruster update: {vertical_power}")
     
     def step_dive(self, step):
         """Execute a dive step. Returns True when target depth reached."""
         target = step["target_depth"]
         tolerance = step.get("tolerance", 0.1)
         
-        # logic: if above target, dive down
+        # To DIVE (go deeper), we need positive thruster power
         if self.current_depth < target - tolerance:
-            self.publish_thruster(-0.3)
-
-        # If below target, go up slightly
-        elif self.current_depth > target + tolerance:
             self.publish_thruster(0.3)
+        # If we overshot, use negative power to go UP
+        elif self.current_depth > target + tolerance:
+            self.publish_thruster(-0.1)
         else:
-            # At target depth
             self.publish_thruster(0.0)
             return True
-        
         return False
     
     def step_hold(self, step):
@@ -76,37 +80,35 @@ class MissionController:
         duration = step["duration_seconds"]
         elapsed = time.time() - self.step_start_time
         
-        self.publish_thruster(0.0)  # Stay still
-        
-        if elapsed >= duration:
-            return True
-        
-        # Print remaining time every second
-        if int(elapsed) != int(elapsed - 0.1):
-            print(f"  Holding... {int(duration - elapsed)}s remaining")
-        
-        return False
+        self.publish_thruster(0.0)
+        return elapsed >= duration
     
     def step_surface(self, step):
         """Execute a surface step. Returns True when at surface."""
         tolerance = step.get("tolerance", 0.1)
         
+        # To SURFACE (go up), we need negative thruster power
         if self.current_depth > tolerance:
-            self.publish_thruster(0.3)
+            self.publish_thruster(-0.3)
         else:
             self.publish_thruster(0.0)
             return True
-        
         return False
     
     def execute_step(self, step):
         """Run one step until it completes."""
         action = step["action"]
         self.step_start_time = time.time()
+        timeout = step.get("timeout_seconds", 30)
         
-        print(f"\nStep {step['id']}: {action.upper()}")
+        print(f"\n[STEP {step['id']}] Action: {action.upper()}")
         
         while True:
+            elapsed = time.time() - self.step_start_time
+            if elapsed > timeout:
+                print(f"  ! ERROR: Step {step['id']} timed out after {timeout}s")
+                break
+
             if action == "dive":
                 done = self.step_dive(step)
             elif action == "hold":
@@ -114,23 +116,27 @@ class MissionController:
             elif action == "surface":
                 done = self.step_surface(step)
             else:
-                print(f"Unknown action: {action}")
                 done = True
             
             if done:
-                print(f"Step {step['id']} complete!")
+                print(f"  [OK] Step {step['id']} complete.")
                 break
             
-            time.sleep(0.1)  # Check 10 times per second
+            time.sleep(0.1)
     
     def run(self):
         """Main mission loop."""
+        print(f"[{self.mission['name']}] Waiting for MQTT connection...")
+        if not self.client.wait_for_connection():
+            print("  ! ERROR: Could not connect to MQTT broker. Is it running?")
+            return
+
         self.client.subscribe("aqua/sensors/depth", self.on_depth_update)
         
         self.state = "EXECUTING"
         self.client.publish("aqua/mission/state", {"state": self.state})
         
-        print("\nMission starting...")
+        print("\n--- MISSION STARTING ---")
         
         for i, step in enumerate(self.steps):
             self.current_step_index = i
@@ -138,7 +144,7 @@ class MissionController:
         
         self.state = "COMPLETE"
         self.client.publish("aqua/mission/state", {"state": self.state})
-        print("\n===== MISSION COMPLETE =====")
+        print("\n--- MISSION COMPLETE ---")
         self.client.stop()
 
 

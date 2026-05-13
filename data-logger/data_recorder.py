@@ -4,12 +4,14 @@ Records all MQTT messages to a CSV file during a mission.
 Run this BEFORE starting the mission controller.
 """
 
+import os
 import sys
-sys.path.append('..')
-from shared.mqtt_client import AquaClient
 import csv
 import time
-import os
+
+# Ensure shared package is in path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from shared.mqtt_client import AquaClient
 
 
 class DataRecorder:
@@ -39,6 +41,11 @@ class DataRecorder:
         return callback
     
     def run(self):
+        print("[data-recorder] Waiting for connection...")
+        if not self.client.wait_for_connection():
+            print("  ! ERROR: Could not connect to broker.")
+            return
+
         # Subscribe to everything important
         topics = [
             "aqua/sensors/depth",

@@ -1,0 +1,15 @@
+mission:
+  name: "quick_test"
+  version: "1.0"
+  safety_depth_limit: 5.0
+  max_duration_seconds: 30
+  steps:
+    - id: 1
+      action: hold
+      depth: 0.0
+      duration_seconds: 3
+      
+    - id: 2
+      action: surface
+      tolerance: 0.1
+      timeout_seconds: 10
