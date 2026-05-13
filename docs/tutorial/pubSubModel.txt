@@ -1,0 +1,21 @@
+What is Pub-Sub Model?
+The Publisher-Subscriber model is a messaging pattern where publishers send messages without knowing who will receive them, 
+and subscribers receive messages without knowing who sent them.
+This decoupling allows for more flexible and scalable systems, as components can evolve independently
+
+Key Components:
+Publisher: The component that generates and sends messages. Publishers are responsible for creating and publishing messages to a message broker or event bus.
+Subscriber: The component that receives messages. Subscribers register their interest in certain types of messages or topics with the message broker.
+Message Broker/Event Bus: The intermediary that facilitates the communication between publishers and subscribers. It receives messages from publishers and routes them to the appropriate subscribers based on their subscriptions.
+
+
+
+how the model works.
+
+Step: 1 — Publishers create and send messages to the Pub/Sub system. They categorize messages into topics or channels based on their content.
+Step: 2 — Subscribers express interest in receiving messages from specific topics. They receive messages from topics to which they are subscribed.
+Step: 3 — Topics are named channels to which messages are published. Publishers send messages to specific topics, and subscribers can subscribe to one or more topics to receive messages of interest.
+Step: 4 — Message brokers are intermediaries that manage the routing of messages between publishers and subscribers. They receive messages from publishers and forward them to subscribers based on their subscriptions.
+Step: 5 — When a publisher sends a message to a topic, the message broker receives the message and forwards it to all subscribers that are subscribed to that topic.
+Step: 6 — This model allows for asynchronous communication between publishers and subscribers. Publishers can send messages without waiting for subscribers to receive them, and subscribers can receive messages without the need for publishers to be active.
+
