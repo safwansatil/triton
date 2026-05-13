@@ -46,7 +46,6 @@ try:
         time_delta = current_time - last_time
         last_time = current_time
 
-        # --- PHYSICS MATH ---
         # 1. Calculate how fast we are moving
         # (Thruster pushing down/up) - (Water pushing up)
         depth_change_rate = (thruster_power * MAX_SPEED) - BUOYANCY
