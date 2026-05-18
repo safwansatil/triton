@@ -1,0 +1,21 @@
+# Ignore virtual environments
+venv/
+.venv/
+env/
+
+# Ignore Python caches
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore local run data and telemetry logs
+data-logger/logs/
+data-playback/*.png
+
+# Ignore git and local IDE configs
+.git/
+.gitignore
+.idea/
+.vscode/
+*.md
