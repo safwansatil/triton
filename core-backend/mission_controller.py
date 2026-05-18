@@ -47,17 +47,17 @@ class MissionController:
         self.current_depth = data.get("value", 0.0)
     
     def publish_thruster(self, vertical_power):
-        """Send thruster command to simulator. Only publishes on change."""
-        if vertical_power == self.last_vertical_thruster:
-            return
-            
+        """Send thruster command to simulator continuously (10Hz heartbeat)."""
         self.client.publish("aqua/actuators/thrusters", {
             "vertical": vertical_power,
             "horizontal": 0.0,
             "lateral": 0.0
         })
-        self.last_vertical_thruster = vertical_power
-        print(f"  > Thruster update: {vertical_power}")
+        
+        # Only print to the terminal when the target value actually changes
+        if vertical_power != self.last_vertical_thruster:
+            print(f"  > Actuator State Changed: {vertical_power}")
+            self.last_vertical_thruster = vertical_power
     
     def step_dive(self, step):
         """Execute a dive step. Returns True when target depth reached."""

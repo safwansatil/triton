@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # 1. The Asynchronous Message Bus (MQTT Broker)
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0.18
+    container_name: aqua-mqtt-broker
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./shared/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    restart: always
+
+  # 2. Telemetry black-box recorder
+  data-recorder:
+    build: .
+    container_name: aqua-data-recorder
+    command: python data-logger/data_recorder.py
+    environment:
+      - MQTT_BROKER=mqtt-broker
+    volumes:
+      # Map the container logs folder to the host's physical hard drive
+      - ./data-logger/logs:/app/logs
+    depends_on:
+      - mqtt-broker
+    restart: on-failure
+
+  # 3. Hardware Simulator (Buoyancy and Depth sensor simulation)
+  hardware-simulator:
+    build: .
+    container_name: aqua-hardware-simulator
+    command: python hal-layer/hardware_simulator.py
+    environment:
+      - MQTT_BROKER=mqtt-broker
+    depends_on:
+      - mqtt-broker
+    restart: on-failure
+
+  # 4. Autonomous Mission Controller (The autopilot brain)
+  mission-controller:
+    build: .
+    container_name: aqua-mission-controller
+    # Run the controller with the default mission YAML file
+    command: python core-backend/mission_controller.py --mission core-backend/missions/dive.yaml
+    environment:
+      - MQTT_BROKER=mqtt-broker
+    depends_on:
+      - mqtt-broker
+    restart: on-failure
