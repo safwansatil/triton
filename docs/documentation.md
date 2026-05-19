@@ -16,13 +16,13 @@
    - 4.4 [Mission Controller (`core-backend/mission_controller.py`)](#44-mission-controller-core-backendmission_controllerpy)
    - 4.5 [Data Recorder (`data-logger/data_recorder.py`)](#45-data-recorder-data-loggerdata_recorderpy)
    - 4.6 [Data Viewer (`data-playback/data_viewer.py`)](#46-data-viewer-data-playbackdata_viewerpy)
-5. [MQTT Topic Map](#7-mqtt-topic-map)
-6. [Data Flow — End to End](#8-data-flow--end-to-end)
-7. [How the Physics Work](#9-how-the-physics-work)
-8. [Validation Rules — Complete Reference](#10-validation-rules--complete-reference)
-9. [Running the System](#11-running-the-system)
-10. [Output Files and Logs](#12-output-files-and-logs)
-11. [Dependencies](#13-dependencies)
+5. [MQTT Topic Map](#5-mqtt-topic-map)
+6. [Data Flow — End to End](#6-data-flow--end-to-end)
+7. [How the Physics Work](#7-how-the-physics-work)
+8. [Validation Rules — Complete Reference](#8-validation-rules--complete-reference)
+9. [Running the System](#9-running-the-system)
+10. [Output Files and Logs](#10-output-files-and-logs)
+11. [Dependencies](#11-dependencies)
 
 ---
 
@@ -81,6 +81,7 @@ graph TD
 
 ```
 backend_intro/
+├── docker-compose.yml              ← Orchestrates all services as containers
 ├── shared/
 │   └── mqtt_client.py          ← Reusable MQTT wrapper (used by all services)
 ├── hal-layer/
@@ -117,7 +118,7 @@ AUVs often communicate over unreliable, low-bandwidth channels (acoustic modems 
 
 ### The Broker
 
-The MQTT broker is **not included in this project** — it must be installed separately. The default expected is [Mosquitto](https://mosquitto.org/), running on `localhost:1883`. The broker address can be overridden with the `MQTT_BROKER` environment variable.
+The MQTT broker is **Eclipse Mosquitto**, and it is included in the project's Docker Compose setup — no separate installation is required when running via Docker. When running services manually, you will need Mosquitto (or any MQTT-compatible broker) running on `localhost:1883`. The broker address can be overridden with the `MQTT_BROKER` environment variable.
 
 ---
 
@@ -410,7 +411,7 @@ sequenceDiagram
 ```
 ---
 
-## 9. How the Physics Work
+## 7. How the Physics Work
 
 The physics model is a simplified first-order system. Here is a concrete worked example using the default config values:
 
@@ -455,7 +456,7 @@ These numbers confirm that the 20-second timeouts in `dive.yaml` are comfortably
 
 ---
 
-## 10. Validation Rules — Complete Reference
+## 8. Validation Rules — Complete Reference
 
 The following table lists every check performed by `mission_validator.py`:
 
@@ -481,3 +482,114 @@ The following table lists every check performed by `mission_validator.py`:
 | Hold depth matches dive target | `"hold depth (...m) doesn't match previous dive depth"` | Consistency; the sub is where it dived to |
 | Total time ≤ max_duration | `"Total mission time (...s) exceeds max duration"` | Battery life / operational window |
 | Last step is `surface` | `"Last step must be 'surface'"` | Safety: the AUV must always return to the surface |
+
+---
+
+## 9. Running the System
+
+There are two ways to run the system: via **Docker Compose** (recommended) or **manually** in separate terminals.
+
+### Option A — Docker Compose (Recommended)
+
+Docker Compose provisions and starts all services automatically, including the MQTT broker. This is the fastest way to get the full system running.
+
+**Prerequisites:** Docker and Docker Compose must be installed.
+
+```bash
+git clone https://github.com/safwansatil/triton.git
+cd triton
+
+docker compose up --build
+```
+
+Docker Compose will start four containers:
+
+| Container | What it runs |
+|-----------|-------------|
+| `mqtt-broker` | Eclipse Mosquitto MQTT broker on port 1883 |
+| `data-recorder` | `data-logger/data_recorder.py` — saves telemetry to `./data-logger/logs` |
+| `hardware-simulator` | `hal-layer/hardware_simulator.py` — simulates depth and sensor data |
+| `mission-controller` | `core-backend/mission_controller.py` with the default mission file |
+
+To stop all services:
+
+```bash
+docker compose down
+```
+
+**Visualising results after a Docker run:**
+
+The Data Viewer is not included in Docker Compose because it requires a graphical display. Run it locally after logs are generated:
+
+```bash
+python -m venv venv
+source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python data-playback/data_viewer.py
+```
+
+---
+
+### Option B — Manual Development Run
+
+Running services manually is useful when developing or debugging individual components. Each service runs in its own terminal.
+
+**Prerequisites:**
+- Python 3.9+
+- An MQTT broker running on `localhost:1883` (e.g., [Mosquitto](https://mosquitto.org/))
+
+```bash
+python -m venv venv
+source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Then launch each service in a separate terminal **in this order** (the Data Recorder must start first — see Section 4.5):
+
+```bash
+# Terminal 1 — start first
+python data-logger/data_recorder.py
+
+# Terminal 2
+python hal-layer/hardware_simulator.py
+
+# Terminal 3
+python core-backend/mission_controller.py --mission core-backend/missions/dive.yaml
+```
+
+After the mission completes, run the viewer in a fourth terminal:
+
+```bash
+# Terminal 4
+python data-playback/data_viewer.py
+```
+
+---
+
+## 10. Output Files and Logs
+
+All telemetry is written to `data-logger/logs/` as CSV files. Each session produces a uniquely named file:
+
+```
+data-logger/logs/mission_1715000000.csv
+```
+
+The Unix timestamp in the filename ensures files are unique and sort chronologically. After the Data Viewer runs, a matching PNG plot is saved alongside the CSV:
+
+```
+data-logger/logs/mission_1715000000.png
+```
+
+See Section 4.5 for the CSV format and Section 4.6 for details on the generated plots.
+
+---
+
+## 11. Dependencies
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `paho-mqtt` | 2.1.0 | MQTT client library |
+| `PyYAML` | — | Parsing mission YAML files |
+| `matplotlib` | — | Generating depth and thruster plots |
+
+All dependencies are listed in `requirements.txt` and installed via `pip install -r requirements.txt`.

@@ -36,11 +36,19 @@ graph TD
 ```
 
 ### Core Components
-*   **Hardware Simulator (`hal-layer`)**: A physics-based simulator that models submarine buoyancy, thruster dynamics, and depth telemetry.
-*   **Mission Controller (`core-backend`)**: The "brain" of the system. It parses YAML mission files and executes autonomous control loops (Dive, Hold, Surface).
-*   **Mission Validator**: Ensures mission profiles are safe and follow physical constraints (depth limits, timeouts).
-*   **Data Recorder (`data-logger`)**: A "Black Box" service that logs all system telemetry to CSV files for post-mission analysis.
-*   **Data Viewer (`data-playback`)**: Generates professional performance plots from mission logs using Matplotlib.
+*   **Hardware Simulator (`hal-layer`)**: Models submarine buoyancy, thruster dynamics, and depth telemetry.
+*   **Mission Controller (`core-backend`)**: Parses YAML mission files and executes autonomous control loops.
+*   **Mission Validator (`core-backend`)**: Validates mission profiles for safety constraints.
+*   **Data Recorder (`data-logger`)**: Logs telemetry to CSV files for post-mission analysis.
+*   **Data Viewer (`data-playback`)**: Renders performance graphs from mission logs.
+
+## 📁 Repository Structure
+*   `core-backend/` — mission controller, mission validator, and mission YAML files.
+*   `data-logger/` — telemetry recorder and log storage.
+*   `data-playback/` — log viewer and visualization tools.
+*   `hal-layer/` — hardware simulator and sensor emulation.
+*   `shared/` — MQTT broker configuration.
+*   `docs/` — documentation and tutorials.
 
 ---
 
@@ -49,47 +57,63 @@ graph TD
 ### 1. Prerequisites
 *   **Python 3.9+**
 *   **MQTT Broker**: You need an MQTT broker (like [Mosquitto](https://mosquitto.org/)) running on `localhost:1883`.
+*   **Docker** and **Docker Compose** installed for containerized deployment.
 
 ### 2. Installation
+Clone the repository and spin up all services:
+
 ```bash
-# Clone the repository
 git clone https://github.com/safwansatil/triton.git
-cd backend_intro
+cd triton
 
-# Create and activate virtual environment
+docker compose up --build
+```
+
+Docker Compose will provision:
+*   `mqtt-broker`: Eclipse Mosquitto MQTT broker.
+*   `data-recorder`: saves telemetry to `./data-logger/logs`.
+*   `hardware-simulator`: simulates depth and sensor data.
+*   `mission-controller`: runs `core-backend/mission_controller.py` with the default mission file.
+
+### 3. Visualizing Results
+Run the playback tool locally after logs are generated:
+
+```bash
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python data-playback/data_viewer.py
+```
 
-# Install dependencies
+### 4. Manual Development Run
+If you want to run components manually without Docker:
+
+```bash
+python -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Running a Mission
-To run a full autonomous mission, you need to start the services in the following order (using separate terminals):
+Then launch each service in separate terminals:
 
-1.  **Start the Recorder**:
-    ```bash
-    python data-logger/data_recorder.py
-    ```
-2.  **Start the Simulator**:
-    ```bash
-    python hal-layer/hardware_simulator.py
-    ```
-3.  **Run the Mission Controller**:
-    ```bash
-    python core-backend/mission_controller.py --mission missions/dive.yaml
-    ```
-
-### 4. Visualizing Results
-After the mission completes, generate a telemetry plot:
 ```bash
-python data-playback/data_viewer.py
+# Terminal 1
+python data-logger/data_recorder.py
+
+# Terminal 2
+python hal-layer/hardware_simulator.py
+
+# Terminal 3
+python core-backend/mission_controller.py --mission core-backend/missions/dive.yaml
 ```
+
+> Note: the MQTT broker must be running locally on `localhost:1883` for manual mode.
 
 ---
 
 ## 📄 Mission Schema
 Missions are defined in YAML format. Example:
+
 ```yaml
 mission:
   name: "demo_dive"
@@ -115,3 +139,4 @@ mission:
 *   **Configuration**: YAML (PyYAML)
 *   **Visualization**: Matplotlib
 *   **Data Storage**: CSV
+*   **Orchestration**: Docker & Docker Compose
